@@ -1,43 +1,36 @@
-
-pipeline {
+﻿pipeline {
     agent any
-    triggers {
-        cron('H/5 * * * *')
-    }
+
     options {
         timestamps()
     }
 
     stages {
-        stage('Verificar Python') {
+        stage('Preparar ambiente') {
             steps {
-                bat '"C:/Users/annec/AppData/Local/Programs/Python/Python313/python.exe" --version'
+                bat 'if exist reports rmdir /s /q reports'
+                bat 'if exist htmlcov rmdir /s /q htmlcov'
             }
         }
 
-        stage('Instalar dependencias') {
+        stage('Compilacao - Container Docker') {
             steps {
-                bat '"C:/Users/annec/AppData/Local/Programs/Python/Python313/python.exe" -m venv .venv'
-                bat '.venv\\Scripts\\python -m pip install -r requirements.txt'
+                bat 'docker compose -f docker/build/docker-compose.yml up --build --abort-on-container-exit --exit-code-from build'
+            }
+            post {
+                always {
+                    bat 'docker compose -f docker/build/docker-compose.yml down --remove-orphans'
+                }
             }
         }
 
-        stage('Compilacao') {
+        stage('Testes - Container Docker') {
             steps {
-                bat '.venv\\Scripts\\python -m compileall -q conversor.py test_conversor.py'
+                bat 'docker compose -f docker/test/docker-compose.yml up --build --abort-on-container-exit --exit-code-from test'
             }
-        }
-
-        stage('Testes e cobertura') {
-            steps {
-                script {
-                    bat 'if not exist reports mkdir reports'
-
-                    catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE') {
-                        bat '.venv\\Scripts\\python -m pytest -v --junitxml=reports\\junit.xml --cov=conversor --cov-report=term-missing --cov-report=html'
-                    }
-
-                    junit 'reports/junit.xml'
+            post {
+                always {
+                    bat 'docker compose -f docker/test/docker-compose.yml down --remove-orphans'
                 }
             }
         }
@@ -45,7 +38,8 @@ pipeline {
 
     post {
         always {
-            archiveArtifacts artifacts: 'htmlcov/**, reports/**', allowEmptyArchive: true
+            junit testResults: 'reports/junit.xml', allowEmptyResults: true
+            archiveArtifacts artifacts: 'reports/**, htmlcov/**', allowEmptyArchive: true
         }
     }
 }

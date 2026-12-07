@@ -1,0 +1,12 @@
+﻿services:
+  build:
+    build:
+      context: ../..
+      dockerfile: docker/build/Dockerfile
+
+    working_dir: /workspace
+
+    volumes:
+      - ../..:/workspace
+
+    command: python -m compileall -q conversor.py test_conversor.py

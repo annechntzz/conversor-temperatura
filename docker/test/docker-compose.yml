@@ -1,0 +1,18 @@
+﻿services:
+  test:
+    build:
+      context: ../..
+      dockerfile: docker/test/Dockerfile
+
+    working_dir: /workspace
+
+    volumes:
+      - ../..:/workspace
+
+    command: >
+      sh -c "mkdir -p reports &&
+      python -m pytest -v
+      --junitxml=reports/junit.xml
+      --cov=conversor
+      --cov-report=term-missing
+      --cov-report=html"
